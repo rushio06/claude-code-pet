@@ -1,1 +1,1 @@
-{ "name": "code-pet", "version": "0.1.0", "description": "使ったトークンと会話の内容で育つ、Claude Code の育成ペット", "types": "./types/index.d.ts" }
+{ "name": "code-pet", "version": "0.1.0", "description": "使ったトークンと会話の内容で育つ、Claude Code の育成ペット", "license": "MIT", "types": "./types/index.d.ts" }

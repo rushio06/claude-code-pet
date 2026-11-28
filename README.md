@@ -42,3 +42,7 @@ claude plugin install code-pet --marketplace rushio06/claude-code-pet
 ```
 
 デスクトップアプリでは、プロンプト欄の横の + → Plugins → Add marketplace で `rushio06/claude-code-pet` を加え、Add plugin を押します。
+
+## ライセンス
+
+MIT（[LICENSE](LICENSE)）
