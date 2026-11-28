@@ -1,0 +1,5 @@
+{
+  "name": "claude-code-pet",
+  "owner": { "name": "rushio06" },
+  "plugins": [{ "name": "code-pet", "source": "./" }]
+}
