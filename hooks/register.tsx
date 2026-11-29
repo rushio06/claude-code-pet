@@ -211,11 +211,11 @@ export const register: Register = on => {
           <Button key="pat" hotkey="p" onPress={async () => $.ui.toast(await pat($))}>
             なでる
           </Button>
-          {patWait > 0 && <Text dimColor>{waitText(patWait)}</Text>}
           <Button key="dex" hotkey="z" onPress={() => $.ui.open({ id: DEX_PANE, title: DEX_TITLE })}>
             ずかん
           </Button>
         </Box>
+        {patWait > 0 && <Text dimColor>{waitText(patWait)}</Text>}
         <Text dimColor>書く・調べる・動かす・任せる、バグとの戦い、それとお礼の言葉で育ち方が変わります。</Text>
       </Box>
     )
