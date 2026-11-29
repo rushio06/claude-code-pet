@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { FORMS, elapse, evolve, feed, newPet, onPrompt, onTool, parsePet, stroke, xpOf } from './pet'
+import { FORMS, elapse, evolve, feed, newPet, onPrompt, onTool, parsePet, petWait, stroke, xpOf } from './pet'
 import { GRIDS, SIZE, cellsOf, gridOf, pixels, toBase64 } from './sprite'
 
 const HOUR = 3_600_000
@@ -98,4 +98,11 @@ test('each kind of form has pixels of its own, and a dark adult keeps its twin\'
   if (dark === undefined || twin === undefined) throw new Error('missing form')
   expect(gridOf(dark)).toBe(gridOf(twin))
   expect(cellsOf(dark, 0) === cellsOf(twin, 0)).toBe(false)
+})
+
+test('petWait tells how long until the next pat, and zero once it is allowed', async () => {
+  const once = stroke(newPet(0), 20 * 60_000)
+  expect(petWait(once.pet, 23 * 60_000)).toBe(7 * 60_000)
+  expect(petWait(once.pet, 30 * 60_000)).toBe(0)
+  expect(petWait(newPet(0), HOUR)).toBe(0)
 })

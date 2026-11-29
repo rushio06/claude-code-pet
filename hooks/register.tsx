@@ -21,6 +21,7 @@ import {
   onPrompt,
   onTool,
   parsePet,
+  petWait,
   progress,
   stroke,
   toTotals,
@@ -71,6 +72,22 @@ async function change($: Engine, fn: (p: Pet, now: number) => Pet): Promise<Pet>
   return next
 }
 
+const MINUTE = 60_000
+
+function waitText(ms: number): string {
+  return `あと ${Math.ceil(ms / MINUTE)} 分でまたなでられます`
+}
+
+/** Pats the pet (the pane's button and /pet なでる both come here) and says how it went. */
+async function pat($: Engine): Promise<string> {
+  const now = await $.clock.now()
+  const before = elapse(await read($, pet), now)
+  const { isPetted } = stroke(before, now)
+  const after = await change($, (p, t) => stroke(p, t).pet)
+  if (!isPetted) return `さっきなでたばかりです。${waitText(petWait(after, now))}。`
+  return `なでました。${displayName(after)} はうれしそうです（きげん ${Math.round(before.mood)} → ${Math.round(after.mood)}）。`
+}
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const now = await $.clock.now()
@@ -98,11 +115,7 @@ export const register: Register = on => {
   on('command.run', { command: 'pet' }, async ($, e) => {
     const args = e.args.trim()
     if (args === 'なでる' || args === 'pat') {
-      const now = await $.clock.now()
-      const before = elapse(await read($, pet), now)
-      const { isPetted } = stroke(before, now)
-      await change($, (p, t) => stroke(p, t).pet)
-      return { text: isPetted ? 'なでました。うれしそうです。' : 'さっきなでたばかりです。少し待ってね。' }
+      return { text: await pat($) }
     }
     if (args === 'ずかん' || args === '図鑑' || args === 'dex') {
       const p = await read($, pet)
@@ -151,6 +164,7 @@ export const register: Register = on => {
     const pct = pr.isFinal ? 100 : Math.floor((Math.min(pr.xp, pr.needXp) / pr.needXp) * 100)
     const waitHours = pr.isFinal ? 0 : Math.ceil(Math.max(0, pr.needAge - pr.age) / 3_600_000)
     const topTrait = Math.max(1, ...TRAITS.map(t => p.stageTraits[t]))
+    const patWait = petWait(p, now)
 
     const sprite =
       'Raster' in els ? (
@@ -170,7 +184,7 @@ export const register: Register = on => {
             </Text>
             <Text>満腹　 {hearts(p.fullness)}</Text>
             <Text>
-              きげん {hearts(p.mood)} <Text dimColor>{mood(p)}</Text>
+              きげん {hearts(p.mood)} <Text dimColor>{Math.round(p.mood)} {mood(p)}</Text>
             </Text>
             <Text>
               成長　 {bar(pct, 100, 10)} {pct}%
@@ -194,9 +208,10 @@ export const register: Register = on => {
         </Text>
 
         <Box flexDirection="row" gap={2}>
-          <Button key="pat" hotkey="p" onPress={() => change($, (cur, t) => stroke(cur, t).pet)}>
+          <Button key="pat" hotkey="p" onPress={async () => $.ui.toast(await pat($))}>
             なでる
           </Button>
+          {patWait > 0 && <Text dimColor>{waitText(patWait)}</Text>}
           <Button key="dex" hotkey="z" onPress={() => $.ui.open({ id: DEX_PANE, title: DEX_TITLE })}>
             ずかん
           </Button>

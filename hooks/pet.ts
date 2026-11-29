@@ -209,8 +209,13 @@ export function onPrompt(pet: Pet, text: string): PromptEffect {
 
 export type PetResult = { pet: Pet; isPetted: boolean }
 
+/** How long until the pet can be patted again; 0 when it can be now. */
+export function petWait(pet: Pet, now: number): number {
+  return Math.max(0, PET_COOLDOWN - (now - pet.pettedAt))
+}
+
 export function stroke(pet: Pet, now: number): PetResult {
-  if (now - pet.pettedAt < PET_COOLDOWN) return { pet, isPetted: false }
+  if (petWait(pet, now) > 0) return { pet, isPetted: false }
   return { pet: { ...pet, mood: clamp(pet.mood + PET_MOOD), pettedAt: now }, isPetted: true }
 }
 
