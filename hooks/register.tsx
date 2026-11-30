@@ -54,8 +54,21 @@ let frame = 0
 let form = formOf(newPet(0))
 let dexView = { form: formOf(newPet(0)), isShadow: false }
 
+let loading: Promise<void> | undefined
+
+/** Reads the save into the pet once, before anything changes or saves it; callers at once share one read. */
+function load($: Engine): Promise<void> {
+  loading ??= (async () => {
+    const now = await $.clock.now()
+    const saved = parsePet(await $.store.get(SAVE_KEY), now)
+    await update($, pet, () => saved)
+  })()
+  return loading
+}
+
 /** Every change goes through here: time passes, the change applies, it may evolve, it is saved. */
 async function change($: Engine, fn: (p: Pet, now: number) => Pet): Promise<Pet> {
+  await load($)
   const now = await $.clock.now()
   let evolvedName: string | undefined
   const next = await update($, pet, cur => {
@@ -80,6 +93,7 @@ function waitText(ms: number): string {
 
 /** Pats the pet (the pane's button and /pet なでる both come here) and says how it went. */
 async function pat($: Engine): Promise<string> {
+  await load($)
   const now = await $.clock.now()
   const before = elapse(await read($, pet), now)
   const { isPetted } = stroke(before, now)
@@ -90,9 +104,6 @@ async function pat($: Engine): Promise<string> {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    const now = await $.clock.now()
-    const saved = parsePet(await $.store.get(SAVE_KEY), now)
-    await update($, pet, () => saved)
     await change($, p => p)
 
     await $.command.register({
@@ -118,6 +129,7 @@ export const register: Register = on => {
       return { text: await pat($) }
     }
     if (args === 'ずかん' || args === '図鑑' || args === 'dex') {
+      await load($)
       const p = await read($, pet)
       await $.ui.open({ id: DEX_PANE, title: DEX_TITLE })
       return { text: `図鑑を開きました（${seenCount(p)}/${DEX.length}）。n で次、b で前、v で全部の姿を見られます。` }
@@ -159,7 +171,7 @@ export const register: Register = on => {
     const p = await read($, pet)
     const f = formOf(p)
     const pr = progress(p, now)
-    const age = Math.floor((now - p.bornAt) / DAY) + 1
+    const age = p.bornAt > 0 ? Math.floor((now - p.bornAt) / DAY) + 1 : 1
     const lean = p.stage >= 2 ? `${TRAIT_LABEL[f.trait ?? 'build']}型` : `いまは${TRAIT_LABEL[dominant(p.stageTraits)]}気味`
     const pct = pr.isFinal ? 100 : Math.floor((Math.min(pr.xp, pr.needXp) / pr.needXp) * 100)
     const waitHours = pr.isFinal ? 0 : Math.ceil(Math.max(0, pr.needAge - pr.age) / 3_600_000)

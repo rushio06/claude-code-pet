@@ -57,8 +57,8 @@ test('a happy child grows into the bright adult', async () => {
 })
 
 test('time empties the belly and hunger sours the mood', async () => {
-  const p = { ...newPet(0), fullness: 8, mood: 50 }
-  const later = elapse(p, 10 * HOUR)
+  const p = { ...newPet(HOUR), fullness: 8, mood: 50 }
+  const later = elapse(p, 11 * HOUR)
   expect(later.fullness).toBe(0)
   expect(later.mood).toBe(50 - 3 * 8)
 })
@@ -105,4 +105,39 @@ test('petWait tells how long until the next pat, and zero once it is allowed', a
   expect(petWait(once.pet, 23 * 60_000)).toBe(7 * 60_000)
   expect(petWait(once.pet, 30 * 60_000)).toBe(0)
   expect(petWait(newPet(0), HOUR)).toBe(0)
+})
+
+test('a save written before loading (clock at zero) is repaired: birth from its earliest real time, hunger undone', async () => {
+  const broken = {
+    ...newPet(0),
+    stage: 1,
+    form: 'baby',
+    xp: 67_298,
+    fullness: 0,
+    mood: 42,
+    moodSum: 30,
+    moodSamples: 4,
+    stageAt: 1_000 * HOUR,
+    pettedAt: 1_001 * HOUR,
+    updatedAt: 1_030 * HOUR,
+  }
+  const fixed = parsePet(broken, 1_031 * HOUR)
+  expect(fixed.bornAt).toBe(1_000 * HOUR)
+  expect(fixed.fullness).toBe(80)
+  expect(fixed.mood).toBe(60)
+  expect(fixed.moodSamples).toBe(0)
+  expect(fixed.xp).toBe(67_298)
+  expect(fixed.history).toEqual(['egg'])
+})
+
+test('a fresh save with nothing but zeros is born now', async () => {
+  const fixed = parsePet({ ...newPet(0) }, 500 * HOUR)
+  expect(fixed.bornAt).toBe(500 * HOUR)
+  expect(fixed.updatedAt).toBe(500 * HOUR)
+})
+
+test('time does not pass from a clock at zero', async () => {
+  const p = elapse(newPet(0), 500 * HOUR)
+  expect(p.fullness).toBe(80)
+  expect(p.updatedAt).toBe(500 * HOUR)
 })

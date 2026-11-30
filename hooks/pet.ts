@@ -109,6 +109,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n))
 
 /** Lets real time pass: the belly empties and the mood drifts toward calm. */
 export function elapse(pet: Pet, now: number): Pet {
+  if (pet.updatedAt <= 0) return { ...pet, updatedAt: now }
   const hours = Math.max(0, now - pet.updatedAt) / HOUR
   if (hours === 0) return pet
   const fullness = clamp(pet.fullness - FULLNESS_DECAY_PER_HOUR * hours)
@@ -309,5 +310,27 @@ export function parsePet(saved: unknown, now: number): Pet {
   if (typeof saved !== 'object' || saved === null) return newPet(now)
   const s = saved as Partial<Pet>
   if (typeof s.form !== 'string' || FORMS[s.form] === undefined || typeof s.xp !== 'number') return newPet(now)
-  return { ...newPet(now), ...s } as Pet
+  return repairClock({ ...newPet(now), ...s } as Pet, now)
+}
+
+/**
+ * Before 0.1.3 a hook could save the unloaded default (clock at zero) before the
+ * save was read: the pet was "born" in 1970 and starved for decades in a moment.
+ * Such a save is born at its earliest real time, and the false hunger is undone.
+ */
+function repairClock(pet: Pet, now: number): Pet {
+  if (pet.bornAt > 0) return pet
+  const times = [pet.stageAt, pet.pettedAt, pet.updatedAt].filter(t => t > 0)
+  const bornAt = times.length > 0 ? Math.min(...times) : now
+  const fresh = newPet(bornAt)
+  return {
+    ...pet,
+    bornAt,
+    stageAt: pet.stageAt > 0 ? pet.stageAt : bornAt,
+    updatedAt: pet.updatedAt > 0 ? pet.updatedAt : now,
+    fullness: Math.max(pet.fullness, fresh.fullness),
+    mood: Math.max(pet.mood, fresh.mood),
+    moodSum: 0,
+    moodSamples: 0,
+  }
 }
